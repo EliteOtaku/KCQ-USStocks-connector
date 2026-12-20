@@ -1,0 +1,31 @@
+[project]
+name = "kcq-usstock-connector"
+version = "0.1.0"
+description = "KCQ 美股个人看盘数据源连接器：Finnhub 逐笔聚合实时分钟线 + Massive 历史分钟回填，实现 KCQ market-data V2 与 connector network 控制面"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "httpx[socks]>=0.27",
+    "websockets>=15.0",
+    "python-socks[asyncio]>=2.5",
+    "pydantic>=2.8",
+    "tzdata>=2024.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.uv]
+package = false
