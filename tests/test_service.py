@@ -11,17 +11,17 @@ from fastapi.testclient import TestClient
 from helpers import FakeMassive, make_settings, ny_ms
 from usstock.main import create_app
 from usstock.market import to_utc_ms
-from usstock.protocol_models import BarsRequest
+from kcq_protocol.protocol_models import BarsRequest
 from usstock.service import MarketDataRuntime
 
-INSTRUMENT = {"id": "usstock:AAPL", "providerRef": {"symbol": "AAPL"}}
+INSTRUMENT_ID = "usstock:AAPL"
 
 
 def bars_body(**overrides) -> dict:
     """标准 bars 请求体，按用例覆盖字段。"""
     body = {
         "sourceId": "usstock",
-        "instrument": INSTRUMENT,
+        "instrumentId": INSTRUMENT_ID,
         "period": "1",
         "adjustment": "none",
         "aggregation": "original",
@@ -45,10 +45,12 @@ def test_probe_catalog_and_timeshare(tmp_path) -> None:
         model = data["marketModels"][0]
         assert model["id"] == "US" and model["timeZone"] == "America/New_York"
         assert model["sessions"] == [{"open": 570, "close": 960}]
-        assert data["capabilities"]["liveBars"] is True
-        assert data["capabilities"]["timeShare"] is False
-        assert data["capabilities"]["bars"]["periods"] == ["1", "2", "3", "5", "15", "30", "60", "120", "240", "D", "W", "M"]
-        assert data["capabilities"]["bars"]["adjustments"] == ["none"]
+        caps = data["capabilities"]
+        assert caps["aggregations"] == ["original"]
+        assert caps["capabilities"]["bars"]["periods"] == ["1", "2", "3", "5", "15", "30", "60", "120", "240", "D", "W", "M"]
+        assert caps["capabilities"]["bars"]["adjustments"] == ["none"]
+        assert caps["capabilities"]["tradingCalendar"] is True
+        assert "timeShare" not in caps["capabilities"]
         found = client.post("/api/v2/market-data/instruments/search", json={"sourceId": "usstock", "keyword": "aa", "limit": 10})
         items = found.json()["data"]["items"]
         assert [item["id"] for item in items] == ["usstock:AAPL"]
@@ -103,7 +105,7 @@ def test_bars_history_aggregation_pagination_and_validation(tmp_path) -> None:
         assert bad_adjust.status_code == 400 and bad_adjust.json()["error"]["code"] == "UNSUPPORTED_CAPABILITY"
         too_many = client.post("/api/v2/market-data/bars", json=bars_body(limit=5001))
         assert too_many.status_code == 400 and too_many.json()["error"]["code"] == "INVALID_REQUEST"
-        unknown = client.post("/api/v2/market-data/bars", json=bars_body(instrument={"id": "usstock:ZZZZ", "providerRef": {"symbol": "ZZZZ"}}))
+        unknown = client.post("/api/v2/market-data/bars", json=bars_body(instrumentId="usstock:ZZZZ"))
         assert unknown.status_code == 404 and unknown.json()["error"]["code"] == "INSTRUMENT_NOT_FOUND"
         wrong_source = client.post("/api/v2/market-data/bars", json=bars_body(sourceId="ths"))
         assert wrong_source.status_code == 400 and wrong_source.json()["error"]["code"] == "INVALID_REQUEST"
@@ -164,7 +166,7 @@ async def test_live_day_feeds_daily_and_weekly_forming(tmp_path) -> None:
     runtime.tick()
     def calendar_request(period: str, limit: int) -> BarsRequest:
         return BarsRequest.model_validate({
-            "sourceId": "usstock", "instrument": INSTRUMENT, "period": period,
+            "sourceId": "usstock", "instrumentId": INSTRUMENT_ID, "period": period,
             "adjustment": "none", "aggregation": "original", "limit": limit,
         })
 
@@ -189,7 +191,7 @@ def test_trading_calendar_returns_future_trade_days(tmp_path) -> None:
     with TestClient(app, base_url="http://127.0.0.1:8094", client=("127.0.0.1", 1)) as client:
         response = client.post(
             "/api/v2/market-data/trading-calendar",
-            json={"sourceId": "usstock", "instrument": INSTRUMENT, "period": "1", "adjustment": "none", "aggregation": "original", "anchorTimestamp": ny_ms(2026, 11, 25, 12, 0), "count": 4},
+            json={"sourceId": "usstock", "instrumentId": INSTRUMENT_ID, "period": "1", "adjustment": "none", "aggregation": "original", "anchorTimestamp": ny_ms(2026, 11, 25, 12, 0), "count": 4},
         )
         assert response.status_code == 200
         stamps = response.json()["data"]["futureTimestamps"]

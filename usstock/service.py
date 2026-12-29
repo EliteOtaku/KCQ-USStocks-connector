@@ -45,10 +45,9 @@ from .market import (
 )
 from .massive import MassiveClient
 from .network import NetworkManager
-from .protocol_models import (
+from kcq_protocol.protocol_models import (
     BarsData,
     BarsRequest,
-    InstrumentCapabilities,
     InstrumentDescriptor,
     InstrumentSearchData,
     InstrumentSearchRequest,
@@ -82,14 +81,15 @@ MARKET_MODEL = MarketModel.model_validate(
 SOURCE_CAPABILITIES = SourceCapabilities.model_validate(
     {
         "instrumentTypes": ["stock", "etf"],
-        "bars": {
-            "periods": list(SUPPORTED_PERIODS),
-            "adjustments": ["none"],
-            "maxBarsPerRequest": PAGE_LIMIT,
-        },
         "aggregations": ["original"],
-        "liveBars": True,
-        "timeShare": False,
+        "capabilities": {
+            "bars": {
+                "periods": list(SUPPORTED_PERIODS),
+                "adjustments": ["none"],
+                "maxBarsPerRequest": PAGE_LIMIT,
+            },
+            "tradingCalendar": True,
+        },
     }
 )
 
@@ -115,7 +115,6 @@ def instrument_descriptor(spec: SymbolSpec) -> dict:
                     "maxBarsPerRequest": PAGE_LIMIT,
                 },
                 "tradingCalendar": True,
-                "timeShare": False,
             },
         }
     ).model_dump(mode="json", by_alias=True, exclude_unset=True)
@@ -487,14 +486,16 @@ class MarketDataRuntime:
         """按请求周期返回分钟或日/周/月 K 线，支持排他游标向前分页。"""
         if request.sourceId != SOURCE_ID:
             raise MarketDataError(INVALID_REQUEST, "sourceId 必须是 usstock")
-        if not request.instrument.id.startswith(f"{SOURCE_ID}:"):
-            raise MarketDataError(INVALID_REQUEST, "instrument.id 必须形如 usstock:AAPL")
-        spec = self.settings.by_instrument_id(request.instrument.id)
+        if not request.instrumentId.startswith(f"{SOURCE_ID}:"):
+            raise MarketDataError(INVALID_REQUEST, "instrumentId 必须形如 usstock:AAPL")
+        spec = self.settings.by_instrument_id(request.instrumentId)
         if spec is None:
-            raise MarketDataError(INSTRUMENT_NOT_FOUND, f"未在当前自选清单中找到品种：{request.instrument.id}")
-        provider_symbol = request.instrument.providerRef.root.get("symbol")
+            raise MarketDataError(INSTRUMENT_NOT_FOUND, f"未在当前自选清单中找到品种：{request.instrumentId}")
+        provider_symbol = (
+            request.providerRef.root.get("symbol") if request.providerRef is not None else None
+        )
         if isinstance(provider_symbol, str) and provider_symbol.strip().upper() != spec.symbol:
-            raise MarketDataError(INVALID_REQUEST, "instrument.providerRef 与 instrument.id 不一致")
+            raise MarketDataError(INVALID_REQUEST, "providerRef.symbol 与 instrumentId 不一致")
         period = request.period.root
         if period not in SUPPORTED_PERIODS:
             raise MarketDataError(UNSUPPORTED_CAPABILITY, f"不支持的周期：{period}")

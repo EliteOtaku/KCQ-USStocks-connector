@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 
 from .errors import KCQ_CODES, INVALID_REQUEST
-from .protocol_models import ErrorBody, ErrorEnvelope, ProtocolErrorCode, SuccessEnvelope
+from kcq_protocol.protocol_models import ErrorBody, ErrorEnvelope, ProtocolErrorCode, SuccessEnvelope
 
 
 def new_request_id() -> str:
