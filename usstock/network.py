@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 
-from .connector_models import ConnectorNetworkConfig as WireConnectorNetworkConfig
+from kcq_protocol.connector_models import ConnectorNetworkConfig as WireConnectorNetworkConfig
 
 
 def default_config() -> dict[str, Any]:

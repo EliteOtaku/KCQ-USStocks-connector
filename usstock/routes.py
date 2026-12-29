@@ -12,7 +12,7 @@ from .config import SOURCE_ID
 from .envelope import fail, ok
 from .errors import INVALID_REQUEST, UNSUPPORTED_CAPABILITY, MarketDataError, http_status_for
 from .market import SUPPORTED_PERIODS
-from .protocol_models import (
+from kcq_protocol.protocol_models import (
     BarsRequest,
     InstrumentSearchRequest,
     TradingCalendarRequest,

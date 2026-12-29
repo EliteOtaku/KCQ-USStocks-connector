@@ -1,0 +1,25 @@
+name: Protocol Contract CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: 363045841/KLineChartQuant
+          ref: main
+          path: kmap-protocol
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync
+      - run: uv pip install --python .venv/bin/python -e ./kmap-protocol/protocol/generated/python
+      - run: .venv/bin/python -m pytest -q
